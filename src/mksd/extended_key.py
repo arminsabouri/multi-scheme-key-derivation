@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Self
 
 from mksd.bech32m import Encoding, bech32_decode, bech32_encode, convertbits
+from mksd.profile import Profile, UnhardenedProfile
 
 VERSION = 0
 SECRET_HRPS = ("xsk", "txsk")
@@ -98,3 +99,89 @@ class ExtendedKey:
             if not is_valid_secret(key.key_data):
                 raise ValueError("The secret key is invalid.")
         return key
+
+
+@dataclass(frozen=True)
+class ExtendedPublicKey:
+    profile: UnhardenedProfile
+    extended_key: ExtendedKey
+
+    def derive_public_child(self, i: int) -> Self:
+        raise NotImplementedError
+
+    def encode(self) -> str:
+        return self.extended_key.encode()
+
+    @classmethod
+    def decode(cls, s: str, profile: UnhardenedProfile) -> Self:
+        """Raise ValueError if a decoding rule rejects the key or it is secret."""
+        extended_key = ExtendedKey.decode(
+            s,
+            profile.alg_id,
+            lambda sk: False,
+            lambda pk: profile.deserialize_public_key(pk) is not None,
+        )
+        return cls(profile, extended_key)
+
+
+@dataclass(frozen=True)
+class ExtendedPrivateKey:
+    """An extended secret key with a chain code."""
+
+    profile: UnhardenedProfile
+    extended_key: ExtendedKey
+
+    def derive_child(self, i: int) -> Self:
+        """Derive an unhardened child."""
+        raise NotImplementedError
+
+    def to_extended_public_key(self) -> ExtendedPublicKey:
+        raise NotImplementedError
+
+    def encode(self) -> str:
+        return self.extended_key.encode()
+
+    @classmethod
+    def decode(cls, s: str, profile: UnhardenedProfile) -> Self:
+        """Raise ValueError if a decoding rule rejects the key, it is public or it
+        has no chain code."""
+        extended_key = ExtendedKey.decode(
+            s,
+            profile.alg_id,
+            lambda sk: profile.deserialize_secret_key(sk) is not None,
+            lambda pk: False,
+        )
+        if not any(extended_key.chain_code):
+            raise ValueError("An extended private key must have a chain code.")
+        return cls(profile, extended_key)
+
+
+@dataclass(frozen=True)
+class ExtendedSymmetricKey:
+    """An extended secret key derived by symmetric key derivation, which has no
+    chain code."""
+
+    profile: Profile
+    extended_key: ExtendedKey
+
+    def derive_child(self, i: int) -> Self:
+        """Derive a hardened child."""
+        raise NotImplementedError
+
+    def to_extended_private_key(self) -> ExtendedPrivateKey:
+        """Raise ValueError if the profile has no unhardened support."""
+        raise NotImplementedError
+
+    def encode(self) -> str:
+        return self.extended_key.encode()
+
+    @classmethod
+    def decode(cls, s: str, profile: Profile) -> Self:
+        """Raise ValueError if a decoding rule rejects the key, it is public or it
+        has a chain code."""
+        extended_key = ExtendedKey.decode(
+            s,
+            profile.alg_id,
+            lambda sk: profile.deserialize_secret_key(sk) is not None,
+        )
+        return cls(profile, extended_key)
