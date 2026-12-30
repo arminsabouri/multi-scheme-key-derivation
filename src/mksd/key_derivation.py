@@ -1,10 +1,13 @@
 """Symmetric and unhardened key derivation."""
 
+from mksd.cxof import cxof
 from mksd.profile import Profile, UnhardenedProfile
 
 
 def master_key_gen(profile: Profile, S: bytes) -> bytes:
-    raise NotImplementedError
+    if not 16 <= len(S) <= 64:
+        raise ValueError("The seed must be 16 to 64 bytes.")
+    return profile.to_key(cxof(profile.alg_id, "master-derivation", S, profile.n_key))
 
 
 def ckdpriv_hardened(profile: Profile, sk_par: bytes, i: int) -> bytes:
