@@ -1,0 +1,26 @@
+from mksd.extended_key import ExtendedPrivateKey, ExtendedPublicKey
+from mksd.secp521r1_profile import Secp521r1Profile
+from mksd.seed import Seed
+from utils import expected_cxof
+
+PROFILE = Secp521r1Profile()
+
+
+def test_public_key_identifier():
+    pk = PROFILE.public_key(PROFILE.to_key(b"\x01" * 66))
+    expected = expected_cxof("key-identifier", pk, 20, "00000000")
+    assert PROFILE.public_key_identifier(pk) == expected
+
+
+def test_seed_to_public_child():
+    master = Seed(bytes(16)).master_extended_key(PROFILE)
+    private = master.derive_child(0).to_extended_private_key()
+    public = private.to_extended_public_key()
+    for i in (0, 2**64 - 1):
+        pk_par = public.extended_key.key_data
+        private, public = private.derive_child(i), public.derive_public_child(i)
+        assert private.to_extended_public_key() == public
+        fingerprint = PROFILE.public_key_identifier(pk_par)[:4]
+        assert public.extended_key.parent_fingerprint == fingerprint
+    assert ExtendedPrivateKey.decode(private.encode(), PROFILE) == private
+    assert ExtendedPublicKey.decode(public.encode(), PROFILE) == public

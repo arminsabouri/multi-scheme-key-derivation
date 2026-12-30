@@ -1,5 +1,6 @@
 """Algorithm profile for the secp521r1 Schnorr signature scheme."""
 
+from mksd.cxof import cxof
 from mksd.profile import UnhardenedProfile
 from mksd.secp521r1_schnorr import (
     G,
@@ -52,6 +53,9 @@ class Secp521r1Profile(UnhardenedProfile[int, Point]):
         if P is None:
             raise ValueError("The public key is invalid.")
         return P
+
+    def public_key_identifier(self, pk: bytes) -> bytes:
+        return cxof(self.alg_id, "key-identifier", pk, 20)
 
     def tweak_secret(self, sk_par: bytes, I: bytes) -> bytes:
         scalar = self.deserialize_secret_key(sk_par)
