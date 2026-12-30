@@ -10,6 +10,18 @@ class Hardened(Profile):
     def public_key(self, sk):
         return sk
 
+    def serialize_secret_key(self, sk):
+        return sk
+
+    def deserialize_secret_key(self, b):
+        return b
+
+    def serialize_public_key(self, pk):
+        return pk
+
+    def deserialize_public_key(self, b):
+        return b
+
 
 class MissingTweaks(Hardened, UnhardenedProfile):
     pass

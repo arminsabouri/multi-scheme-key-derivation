@@ -1,6 +1,7 @@
 """Algorithm Profiles."""
 
 from abc import ABC, abstractmethod
+from typing import Any
 
 
 class Profile(ABC):
@@ -20,6 +21,20 @@ class Profile(ABC):
 
     @abstractmethod
     def public_key(self, sk: bytes) -> bytes: ...
+
+    @abstractmethod
+    def serialize_secret_key(self, sk: Any) -> bytes: ...
+
+    @abstractmethod
+    def deserialize_secret_key(self, b: bytes) -> Any:
+        """Raise ValueError if `b` is not the encoding of a secret key."""
+
+    @abstractmethod
+    def serialize_public_key(self, pk: Any) -> bytes: ...
+
+    @abstractmethod
+    def deserialize_public_key(self, b: bytes) -> Any:
+        """Raise ValueError if `b` is not the encoding of a public key."""
 
     def secret_key_identifier(self, sk: bytes) -> bytes:
         raise NotImplementedError
