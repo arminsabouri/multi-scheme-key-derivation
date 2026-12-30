@@ -1,18 +1,13 @@
-import hashlib
-
 import pytest
 
 from mksd.cxof import cxof
+from utils import ALG_ID, expected_cxof
 
 
 def test_cxof_matches_definition():
-    name = hashlib.sha256(b"BIP???/tweak/000000ab").digest()
-    msg = b"\x00\x00\x00\x24" + b"\x01" * 32 + b"data"
-    blocks = [
-        hashlib.sha256(name + name + msg + bytes([0, 0, 0, i])).digest()
-        for i in range(2)
-    ]
-    assert cxof(0xAB, "tweak", b"data", 40, b"\x01" * 32) == b"".join(blocks)[:40]
+    salt = b"\x01" * 32
+    expected = expected_cxof("tweak", salt + b"data", 40)
+    assert cxof(ALG_ID, "tweak", b"data", 40, salt) == expected
 
 
 @pytest.mark.parametrize("n", [0, 2**37 + 1])
