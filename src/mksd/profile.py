@@ -4,11 +4,7 @@ from abc import ABC, abstractmethod
 
 
 class Profile[SK, PK](ABC):
-    """Key derivation for one parameter set of one signature algorithm.
-
-    Every profile must override at least one of `secret_key_identifier` and
-    `public_key_identifier`.
-    """
+    """Key derivation for one parameter set of one signature algorithm."""
 
     alg_id: int
     n_key: int
@@ -34,12 +30,6 @@ class Profile[SK, PK](ABC):
     @abstractmethod
     def deserialize_public_key(self, b: bytes) -> PK:
         """Raise ValueError if `b` is not the encoding of a public key."""
-
-    def secret_key_identifier(self, sk: bytes) -> bytes:
-        raise NotImplementedError
-
-    def public_key_identifier(self, pk: bytes) -> bytes:
-        raise NotImplementedError
 
 
 class UnhardenedProfile[SK, PK](Profile[SK, PK]):

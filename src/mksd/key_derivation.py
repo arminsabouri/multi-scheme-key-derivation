@@ -15,6 +15,14 @@ def symmetric_key_derivation(profile: Profile, sk_par: bytes, i: int) -> bytes:
     return profile.to_key(cxof(profile.alg_id, "ckd-sym", data, profile.n_key))
 
 
+def secret_key_identifier(profile: Profile, sk: bytes) -> bytes:
+    return cxof(profile.alg_id, "secret-key-identifier", sk, 20)
+
+
+def public_key_identifier(profile: Profile, pk: bytes) -> bytes:
+    return cxof(profile.alg_id, "public-key-identifier", pk, 20)
+
+
 def tweak(
     profile: UnhardenedProfile, pk_par: bytes, cc_par: bytes, i: int
 ) -> tuple[bytes, bytes]:

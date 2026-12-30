@@ -9,12 +9,6 @@ from utils import expected_cxof
 PROFILE = Secp521r1Profile()
 
 
-def test_public_key_identifier():
-    pk = PROFILE.public_key(PROFILE.to_key(b"\x01" * 66))
-    expected = expected_cxof("key-identifier", pk, 20, "00000000")
-    assert PROFILE.public_key_identifier(pk) == expected
-
-
 def extended_private_key():
     master = Seed(bytes(16)).master_extended_key(PROFILE)
     return master.derive_child(0).to_extended_private_key()
@@ -28,8 +22,8 @@ def test_seed_to_public_child():
         private = private.derive_child(i)
         public = public.derive_public_child(i)
         assert private.to_extended_public_key() == public
-        fingerprint = PROFILE.public_key_identifier(pk_par)[:4]
-        assert public.extended_key.parent_fingerprint == fingerprint
+        identifier = expected_cxof("public-key-identifier", pk_par, 20, "00000000")
+        assert public.extended_key.parent_fingerprint == identifier[:4]
     assert ExtendedPrivateKey.decode(private.encode(), PROFILE) == private
     assert ExtendedPublicKey.decode(public.encode(), PROFILE) == public
 

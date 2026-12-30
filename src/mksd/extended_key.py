@@ -9,6 +9,8 @@ from mksd.key_derivation import (
     chain_code,
     ckdpriv,
     ckdpub,
+    public_key_identifier,
+    secret_key_identifier,
     symmetric_key_derivation,
 )
 from mksd.profile import Profile, UnhardenedProfile
@@ -148,7 +150,7 @@ class ExtendedPublicKey:
     def derive_public_child(self, i: int) -> Self:
         pk_par = self.extended_key.key_data
         pk_i, cc_i = ckdpub(self.profile, pk_par, self.extended_key.chain_code, i)
-        key_identifier = self.profile.public_key_identifier(pk_par)
+        key_identifier = public_key_identifier(self.profile, pk_par)
         child = self.extended_key._child(i, key_identifier, pk_i, cc_i)
         return type(self)(self.profile, child)
 
@@ -183,7 +185,7 @@ class ExtendedPrivateKey:
         sk_i, cc_i = ckdpriv(self.profile, sk_par, self.extended_key.chain_code, i)
         # The public key identifier, so that derive_public_child gives the same one.
         pk_par = self.profile.public_key(sk_par)
-        key_identifier = self.profile.public_key_identifier(pk_par)
+        key_identifier = public_key_identifier(self.profile, pk_par)
         child = self.extended_key._child(i, key_identifier, sk_i, cc_i)
         return type(self)(self.profile, child)
 
@@ -226,12 +228,7 @@ class ExtendedSymmetricKey:
         """Derive a hardened child."""
         sk_par = self.extended_key.key_data
         sk_i = symmetric_key_derivation(self.profile, sk_par, i)
-        # TODO: should we restrict to only using the secret key identifier?
-        try:
-            key_identifier = self.profile.secret_key_identifier(sk_par)
-        except NotImplementedError:
-            pk_par = self.profile.public_key(sk_par)
-            key_identifier = self.profile.public_key_identifier(pk_par)
+        key_identifier = secret_key_identifier(self.profile, sk_par)
         # pass in 32 0 bytes for the chain code
         child = self.extended_key._child(i, key_identifier, sk_i, bytes(32))
         return type(self)(self.profile, child)

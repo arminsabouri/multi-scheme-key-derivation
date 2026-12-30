@@ -24,7 +24,6 @@ PROFILE = SimpleNamespace(
     n_key=40,
     to_key=lambda I: b"key" + I,
     deserialize_secret_key=lambda b: b,
-    secret_key_identifier=lambda sk: b"secret key identifie",
 )
 
 
@@ -62,9 +61,6 @@ class Unhardened(UnhardenedProfile):
 
     def deserialize_public_key(self, b):
         return b
-
-    def public_key_identifier(self, pk):
-        return pk[-20:]
 
     def tweak_secret(self, sk_par, I):
         return add(sk_par, I)
@@ -135,17 +131,13 @@ def test_ckdpriv_and_ckdpub_derive_matching_keys():
 def test_symmetric_derive_child():
     master = Seed(bytes(16)).master_extended_key(PROFILE, "txsk")
     child = master.derive_child(7)
-    sk_i = symmetric_key_derivation(PROFILE, master.extended_key.key_data, 7)
+    sk_par = master.extended_key.key_data
+    sk_i = symmetric_key_derivation(PROFILE, sk_par, 7)
+    fingerprint = expected_cxof("secret-key-identifier", sk_par, 20)[:4]
     assert child == ExtendedSymmetricKey(
-        PROFILE, ExtendedKey("txsk", ALG_ID, 1, b"secr", 7, bytes(32), sk_i)
+        PROFILE, ExtendedKey("txsk", ALG_ID, 1, fingerprint, 7, bytes(32), sk_i)
     )
     assert child.derive_child(0).extended_key.depth == 2
-
-
-def test_symmetric_derive_child_with_public_key_identifier():
-    master = Seed(bytes(16)).master_extended_key(UNHARDENED_PROFILE)
-    pk_par = triple(master.extended_key.key_data)
-    assert master.derive_child(0).extended_key.parent_fingerprint == pk_par[-20:-16]
 
 
 def test_private_and_public_derive_child_match():
@@ -160,7 +152,8 @@ def test_private_and_public_derive_child_match():
         private, public = private.derive_child(i), public.derive_public_child(i)
         key = private.extended_key
         assert key.child_number == i
-        assert key.parent_fingerprint == pk_par[-20:-16]
+        fingerprint = expected_cxof("public-key-identifier", pk_par, 20)[:4]
+        assert key.parent_fingerprint == fingerprint
         assert public.extended_key == replace(
             key, hrp="xpk", key_data=triple(key.key_data)
         )
