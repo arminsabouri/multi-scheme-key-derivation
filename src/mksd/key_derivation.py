@@ -19,17 +19,25 @@ def tweak(
     profile: UnhardenedProfile, pk_par: bytes, cc_par: bytes, i: int
 ) -> tuple[bytes, bytes]:
     """Return the tweak and the child chain code."""
-    raise NotImplementedError
+    n_tweak = profile.n_tweak
+    data = pk_par + i.to_bytes(8, "big")
+    # Read extra 32 Bytes for the chain code
+    out = cxof(profile.alg_id, "tweak", data, n_tweak + 32, cc_par)
+    return out[:n_tweak], out[n_tweak:]
 
 
 def ckdpriv(
     profile: UnhardenedProfile, sk_par: bytes, cc_par: bytes | None, i: int
 ) -> tuple[bytes, bytes]:
     """`cc_par` may be None only if `sk_par` was derived by symmetric key derivation."""
-    raise NotImplementedError
+    if cc_par is None:
+        cc_par = cxof(profile.alg_id, "chain-code", sk_par, 32)
+    I, cc_i = tweak(profile, profile.public_key(sk_par), cc_par, i)
+    return profile.tweak_secret(sk_par, I), cc_i
 
 
 def ckdpub(
     profile: UnhardenedProfile, pk_par: bytes, cc_par: bytes, i: int
 ) -> tuple[bytes, bytes]:
-    raise NotImplementedError
+    I, cc_i = tweak(profile, pk_par, cc_par, i)
+    return profile.tweak_public(pk_par, I), cc_i
