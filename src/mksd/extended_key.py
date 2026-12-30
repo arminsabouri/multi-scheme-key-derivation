@@ -11,7 +11,7 @@ from mksd.key_derivation import (
     ckdpub,
     public_key_identifier,
     secret_key_identifier,
-    symmetric_key_derivation,
+    ckd_sym,
 )
 from mksd.profile import Profile, UnhardenedProfile
 
@@ -227,7 +227,7 @@ class ExtendedSymmetricKey:
     def derive_child(self, i: int) -> Self:
         """Derive a hardened child."""
         sk_par = self.extended_key.key_data
-        sk_i = symmetric_key_derivation(self.profile, sk_par, i)
+        sk_i = ckd_sym(self.profile, sk_par, i)
         key_identifier = secret_key_identifier(self.profile, sk_par)
         # pass in 32 0 bytes for the chain code
         child = self.extended_key._child(i, key_identifier, sk_i, bytes(32))

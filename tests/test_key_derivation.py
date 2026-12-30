@@ -12,7 +12,7 @@ from mksd.extended_key import (
 from mksd.key_derivation import (
     ckdpriv,
     ckdpub,
-    symmetric_key_derivation,
+    ckd_sym,
     tweak,
 )
 from mksd.profile import UnhardenedProfile
@@ -96,11 +96,11 @@ def test_master_extended_key_rejects_public_hrp():
 
 
 @pytest.mark.parametrize("i", [0, 1, 2**64 - 1])
-def test_symmetric_key_derivation_matches_definition(i):
+def test_ckd_sym_matches_definition(i):
     sk_par = b"\x02" * 32
     data = sk_par + i.to_bytes(8, "big")
     sk_i = b"key" + expected_cxof("ckd-sym", data, 40)
-    assert symmetric_key_derivation(PROFILE, sk_par, i) == sk_i
+    assert ckd_sym(PROFILE, sk_par, i) == sk_i
 
 
 def test_tweak_matches_definition():
@@ -132,7 +132,7 @@ def test_symmetric_derive_child():
     master = Seed(bytes(16)).master_extended_key(PROFILE, "txsk")
     child = master.derive_child(7)
     sk_par = master.extended_key.key_data
-    sk_i = symmetric_key_derivation(PROFILE, sk_par, 7)
+    sk_i = ckd_sym(PROFILE, sk_par, 7)
     fingerprint = expected_cxof("secret-key-identifier", sk_par, 20)[:4]
     assert child == ExtendedSymmetricKey(
         PROFILE, ExtendedKey("txsk", ALG_ID, 1, fingerprint, 7, bytes(32), sk_i)
