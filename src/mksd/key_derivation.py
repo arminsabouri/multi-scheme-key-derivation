@@ -10,9 +10,9 @@ def master_key_gen(profile: Profile, S: bytes) -> bytes:
     return profile.to_key(cxof(profile.alg_id, "master-derivation", S, profile.n_key))
 
 
-def ckdpriv_hardened(profile: Profile, sk_par: bytes, i: int) -> bytes:
-    """`sk_par` must not be a secret key derived by `ckdpriv`."""
-    raise NotImplementedError
+def symmetric_key_derivation(profile: Profile, sk_par: bytes, i: int) -> bytes:
+    data = sk_par + i.to_bytes(8, "big")
+    return profile.to_key(cxof(profile.alg_id, "ckdpriv-hardened", data, profile.n_key))
 
 
 def tweak(

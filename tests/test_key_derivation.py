@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from mksd.extended_key import ExtendedKey, ExtendedSymmetricKey
+from mksd.key_derivation import symmetric_key_derivation
 from mksd.seed import Seed
 
 PROFILE = SimpleNamespace(
@@ -41,3 +42,16 @@ def test_master_extended_key_rejects_seed_length(length):
 def test_master_extended_key_rejects_public_hrp():
     with pytest.raises(ValueError):
         Seed(bytes(16)).master_extended_key(PROFILE, "xpk")
+
+
+@pytest.mark.parametrize("i", [0, 1, 2**64 - 1])
+def test_symmetric_key_derivation_matches_definition(i):
+    sk_par = b"\x02" * 32
+    name = hashlib.sha256(b"BIP???/ckdpriv-hardened/000000ab").digest()
+    msg = bytes([0, 0, 0, 40]) + sk_par + i.to_bytes(8, "big")
+    blocks = [
+        hashlib.sha256(name + name + msg + bytes([0, 0, 0, j])).digest()
+        for j in range(2)
+    ]
+    sk_i = b"key" + b"".join(blocks)[:40]
+    assert symmetric_key_derivation(PROFILE, sk_par, i) == sk_i
