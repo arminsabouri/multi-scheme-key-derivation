@@ -1,10 +1,11 @@
 """Extended Key Serialization."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Self
 
 from mksd.bech32m import Encoding, bech32_decode, bech32_encode, convertbits
+from mksd.key_derivation import ckdpriv, ckdpub, symmetric_key_derivation
 from mksd.profile import Profile, UnhardenedProfile
 
 VERSION = 0
@@ -23,6 +24,22 @@ class ExtendedKey:
     child_number: int
     chain_code: bytes
     key_data: bytes
+
+    def _child(
+        self, i: int, key_identifier: bytes, key_data: bytes, chain_code: bytes
+    ) -> Self:
+        if self.depth == 255:
+            raise ValueError("A key at depth 255 has no children.")
+        if len(key_identifier) != 20:
+            raise ValueError("The key identifier must be a 20-byte array.")
+        return replace(
+            self,
+            depth=self.depth + 1,
+            parent_fingerprint=key_identifier[:4],
+            child_number=i,
+            chain_code=chain_code,
+            key_data=key_data,
+        )
 
     def encode(self) -> str:
         if self.hrp not in SECRET_HRPS + PUBLIC_HRPS:
@@ -101,13 +118,33 @@ class ExtendedKey:
         return key
 
 
+def _check_extended_key(
+    profile: Profile, key: ExtendedKey, hrps: tuple[str, ...], has_chain_code: bool
+) -> None:
+    if key.alg_id != profile.alg_id:
+        raise ValueError("The alg_id does not match the profile.")
+    if key.hrp not in hrps:
+        raise ValueError(f"The HRP must be one of {hrps}.")
+    if any(key.chain_code) != has_chain_code:
+        raise ValueError(
+            f"The key must have {'a' if has_chain_code else 'no'} chain code."
+        )
+
+
 @dataclass(frozen=True)
 class ExtendedPublicKey:
     profile: UnhardenedProfile
     extended_key: ExtendedKey
 
+    def __post_init__(self):
+        _check_extended_key(self.profile, self.extended_key, PUBLIC_HRPS, True)
+
     def derive_public_child(self, i: int) -> Self:
-        raise NotImplementedError
+        pk_par = self.extended_key.key_data
+        pk_i, cc_i = ckdpub(self.profile, pk_par, self.extended_key.chain_code, i)
+        key_identifier = self.profile.public_key_identifier(pk_par)
+        child = self.extended_key._child(i, key_identifier, pk_i, cc_i)
+        return type(self)(self.profile, child)
 
     def encode(self) -> str:
         return self.extended_key.encode()
@@ -131,9 +168,18 @@ class ExtendedPrivateKey:
     profile: UnhardenedProfile
     extended_key: ExtendedKey
 
+    def __post_init__(self):
+        _check_extended_key(self.profile, self.extended_key, SECRET_HRPS, True)
+
     def derive_child(self, i: int) -> Self:
         """Derive an unhardened child."""
-        raise NotImplementedError
+        sk_par = self.extended_key.key_data
+        sk_i, cc_i = ckdpriv(self.profile, sk_par, self.extended_key.chain_code, i)
+        # The public key identifier, so that derive_public_child gives the same one.
+        pk_par = self.profile.public_key(sk_par)
+        key_identifier = self.profile.public_key_identifier(pk_par)
+        child = self.extended_key._child(i, key_identifier, sk_i, cc_i)
+        return type(self)(self.profile, child)
 
     def to_extended_public_key(self) -> ExtendedPublicKey:
         raise NotImplementedError
@@ -151,8 +197,6 @@ class ExtendedPrivateKey:
             lambda sk: profile.deserialize_secret_key(sk) is not None,
             lambda pk: False,
         )
-        if not any(extended_key.chain_code):
-            raise ValueError("An extended private key must have a chain code.")
         return cls(profile, extended_key)
 
 
@@ -164,9 +208,22 @@ class ExtendedSymmetricKey:
     profile: Profile
     extended_key: ExtendedKey
 
+    def __post_init__(self):
+        _check_extended_key(self.profile, self.extended_key, SECRET_HRPS, False)
+
     def derive_child(self, i: int) -> Self:
         """Derive a hardened child."""
-        raise NotImplementedError
+        sk_par = self.extended_key.key_data
+        sk_i = symmetric_key_derivation(self.profile, sk_par, i)
+        # TODO: should we restrict to only using the secret key identifier?
+        try:
+            key_identifier = self.profile.secret_key_identifier(sk_par)
+        except NotImplementedError:
+            pk_par = self.profile.public_key(sk_par)
+            key_identifier = self.profile.public_key_identifier(pk_par)
+        # pass in 32 0 bytes for the chain code
+        child = self.extended_key._child(i, key_identifier, sk_i, bytes(32))
+        return type(self)(self.profile, child)
 
     def to_extended_private_key(self) -> ExtendedPrivateKey:
         """Raise ValueError if the profile has no unhardened support."""

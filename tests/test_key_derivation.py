@@ -1,8 +1,14 @@
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
 
-from mksd.extended_key import ExtendedKey, ExtendedSymmetricKey
+from mksd.extended_key import (
+    ExtendedKey,
+    ExtendedPrivateKey,
+    ExtendedPublicKey,
+    ExtendedSymmetricKey,
+)
 from mksd.key_derivation import (
     ckdpriv,
     ckdpub,
@@ -17,6 +23,7 @@ PROFILE = SimpleNamespace(
     n_key=40,
     to_key=lambda I: b"key" + I,
     deserialize_secret_key=lambda b: b,
+    secret_key_identifier=lambda sk: b"secret key identifie",
 )
 
 
@@ -36,6 +43,7 @@ UNHARDENED_PROFILE = SimpleNamespace(
     public_key=triple,
     tweak_secret=add,
     tweak_public=lambda pk_par, I: add(pk_par, triple(I)),
+    public_key_identifier=lambda pk: pk[-20:],
 )
 
 
@@ -93,3 +101,62 @@ def test_ckdpriv_and_ckdpub_derive_matching_keys():
         pk, cc_pub = ckdpub(UNHARDENED_PROFILE, pk, cc_pub, i)
         assert sk != sk_par
         assert (triple(sk), cc) == (pk, cc_pub)
+
+
+def test_symmetric_derive_child():
+    master = Seed(bytes(16)).master_extended_key(PROFILE, "txsk")
+    child = master.derive_child(7)
+    sk_i = symmetric_key_derivation(PROFILE, master.extended_key.key_data, 7)
+    assert child == ExtendedSymmetricKey(
+        PROFILE, ExtendedKey("txsk", ALG_ID, 1, b"secr", 7, bytes(32), sk_i)
+    )
+    assert child.derive_child(0).extended_key.depth == 2
+
+
+def test_symmetric_derive_child_with_public_key_identifier():
+    def secret_key_identifier(sk):
+        raise NotImplementedError
+
+    profile = SimpleNamespace(
+        alg_id=ALG_ID,
+        n_key=32,
+        to_key=lambda I: I,
+        public_key=triple,
+        secret_key_identifier=secret_key_identifier,
+        public_key_identifier=lambda pk: pk[-20:],
+    )
+    master = Seed(bytes(16)).master_extended_key(profile)
+    pk_par = triple(master.extended_key.key_data)
+    assert master.derive_child(0).extended_key.parent_fingerprint == pk_par[-20:-16]
+
+
+def test_private_and_public_derive_child_match():
+    sk, cc = b"\x02" * 32, b"\x04" * 32
+    key = ExtendedKey("xsk", ALG_ID, 1, bytes(4), 0, cc, sk)
+    private = ExtendedPrivateKey(UNHARDENED_PROFILE, key)
+    public = ExtendedPublicKey(
+        UNHARDENED_PROFILE, replace(key, hrp="xpk", key_data=triple(sk))
+    )
+    for i in (5, 2**64 - 1):
+        pk_par = public.extended_key.key_data
+        private, public = private.derive_child(i), public.derive_public_child(i)
+        key = private.extended_key
+        assert key.child_number == i
+        assert key.parent_fingerprint == pk_par[-20:-16]
+        assert public.extended_key == replace(
+            key, hrp="xpk", key_data=triple(key.key_data)
+        )
+    assert key.depth == 3
+
+
+def test_derive_child_rejects_depth_255():
+    symmetric = ExtendedKey("xsk", ALG_ID, 255, bytes(4), 0, bytes(32), b"\x02" * 32)
+    private = replace(symmetric, chain_code=b"\x04" * 32)
+    public = replace(private, hrp="xpk")
+    for derive in (
+        ExtendedSymmetricKey(PROFILE, symmetric).derive_child,
+        ExtendedPrivateKey(UNHARDENED_PROFILE, private).derive_child,
+        ExtendedPublicKey(UNHARDENED_PROFILE, public).derive_public_child,
+    ):
+        with pytest.raises(ValueError, match="depth 255"):
+            derive(0)

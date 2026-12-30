@@ -162,3 +162,22 @@ def test_wrapper_encode_and_decode(cls, key):
 def test_wrapper_decode_rejects(cls, key):
     with pytest.raises(ValueError):
         cls.decode(key.encode(), Unhardened())
+
+
+@pytest.mark.parametrize(
+    "cls, key",
+    [
+        (ExtendedPublicKey, SECRET),
+        (ExtendedPublicKey, replace(PUBLIC, chain_code=bytes(32))),
+        (ExtendedPublicKey, replace(PUBLIC, alg_id=3)),
+        (ExtendedPrivateKey, MASTER),
+        (ExtendedPrivateKey, PUBLIC),
+        (ExtendedPrivateKey, replace(SECRET, alg_id=3)),
+        (ExtendedSymmetricKey, SECRET),
+        (ExtendedSymmetricKey, replace(MASTER, hrp="xpk")),
+        (ExtendedSymmetricKey, replace(MASTER, alg_id=3)),
+    ],
+)
+def test_wrapper_rejects_wrong_key(cls, key):
+    with pytest.raises(ValueError):
+        cls(Unhardened(), key)
