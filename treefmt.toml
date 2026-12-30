@@ -8,3 +8,8 @@ excludes = ["src/mksd/secp521r1_schnorr.py"]
 [formatter.nixfmt]
 command = "nixfmt"
 includes = ["*.nix"]
+
+[formatter.just]
+command = "just"
+options = ["--unstable", "--fmt", "--justfile"]
+includes = ["justfile"]

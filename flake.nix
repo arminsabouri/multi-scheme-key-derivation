@@ -24,6 +24,7 @@
             packages = [
               pkgs.python312
               pkgs.uv
+              pkgs.just
               pkgs.treefmt
               pkgs.ruff
               pkgs.nixfmt

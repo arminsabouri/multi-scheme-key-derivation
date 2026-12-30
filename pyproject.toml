@@ -11,3 +11,7 @@ dev = ["pytest"]
 [build-system]
 requires = ["uv_build>=0.9.8,<0.10.0"]
 build-backend = "uv_build"
+
+[tool.ruff.lint]
+# The spec names the pseudo random bytes I
+ignore = ["E741"]
