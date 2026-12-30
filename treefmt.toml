@@ -1,0 +1,10 @@
+[formatter.ruff]
+command = "ruff"
+options = ["format"]
+includes = ["*.py"]
+# Keeps the layout of the bip-schnorr-secp521r1 reference implementation
+excludes = ["src/mksd/secp521r1_schnorr.py"]
+
+[formatter.nixfmt]
+command = "nixfmt"
+includes = ["*.nix"]

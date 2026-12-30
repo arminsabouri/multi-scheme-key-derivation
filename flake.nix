@@ -24,6 +24,9 @@
             packages = [
               pkgs.python312
               pkgs.uv
+              pkgs.treefmt
+              pkgs.ruff
+              pkgs.nixfmt
             ];
 
             # Python binaries downloaded by uv do not run on NixOS.
