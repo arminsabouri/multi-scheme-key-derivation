@@ -1,13 +1,13 @@
 """Symmetric and unhardened key derivation."""
 
-from mksd.profile import HardenedProfile, UnhardenedProfile
+from mksd.profile import Profile, UnhardenedProfile
 
 
-def master_key_gen(profile: HardenedProfile, S: bytes) -> bytes:
+def master_key_gen(profile: Profile, S: bytes) -> bytes:
     raise NotImplementedError
 
 
-def ckdpriv_hardened(profile: HardenedProfile, sk_par: bytes, i: int) -> bytes:
+def ckdpriv_hardened(profile: Profile, sk_par: bytes, i: int) -> bytes:
     """`sk_par` must not be a secret key derived by `ckdpriv`."""
     raise NotImplementedError
 

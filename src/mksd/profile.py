@@ -3,7 +3,7 @@
 from abc import ABC, abstractmethod
 
 
-class HardenedProfile(ABC):
+class Profile(ABC):
     """Key derivation for one parameter set of one signature algorithm.
 
     Every profile must override at least one of `secret_key_identifier` and
@@ -28,7 +28,7 @@ class HardenedProfile(ABC):
         raise NotImplementedError
 
 
-class UnhardenedProfile(HardenedProfile):
+class UnhardenedProfile(Profile):
     """A profile with unhardened support."""
 
     n_tweak: int
