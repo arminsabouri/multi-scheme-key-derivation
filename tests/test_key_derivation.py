@@ -15,6 +15,7 @@ from mksd.key_derivation import (
     symmetric_key_derivation,
     tweak,
 )
+from mksd.profile import UnhardenedProfile
 from mksd.seed import Seed
 from utils import ALG_ID, expected_cxof
 
@@ -37,14 +38,42 @@ def triple(a):
 
 
 # The public key is 3 * sk mod 2^256, so tweaks carry over to it.
-UNHARDENED_PROFILE = SimpleNamespace(
-    alg_id=ALG_ID,
-    n_tweak=32,
-    public_key=triple,
-    tweak_secret=add,
-    tweak_public=lambda pk_par, I: add(pk_par, triple(I)),
-    public_key_identifier=lambda pk: pk[-20:],
-)
+class Unhardened(UnhardenedProfile):
+    alg_id = ALG_ID
+    n_key = 32
+    n_tweak = 32
+    len_sk = 32
+    len_pk = 32
+
+    def to_key(self, I):
+        return I
+
+    def public_key(self, sk):
+        return triple(sk)
+
+    def serialize_secret_key(self, sk):
+        return sk
+
+    def deserialize_secret_key(self, b):
+        return b
+
+    def serialize_public_key(self, pk):
+        return pk
+
+    def deserialize_public_key(self, b):
+        return b
+
+    def public_key_identifier(self, pk):
+        return pk[-20:]
+
+    def tweak_secret(self, sk_par, I):
+        return add(sk_par, I)
+
+    def tweak_public(self, pk_par, I):
+        return add(pk_par, triple(I))
+
+
+UNHARDENED_PROFILE = Unhardened()
 
 
 @pytest.mark.parametrize("hrp", ["xsk", "txsk"])
@@ -114,18 +143,7 @@ def test_symmetric_derive_child():
 
 
 def test_symmetric_derive_child_with_public_key_identifier():
-    def secret_key_identifier(sk):
-        raise NotImplementedError
-
-    profile = SimpleNamespace(
-        alg_id=ALG_ID,
-        n_key=32,
-        to_key=lambda I: I,
-        public_key=triple,
-        secret_key_identifier=secret_key_identifier,
-        public_key_identifier=lambda pk: pk[-20:],
-    )
-    master = Seed(bytes(16)).master_extended_key(profile)
+    master = Seed(bytes(16)).master_extended_key(UNHARDENED_PROFILE)
     pk_par = triple(master.extended_key.key_data)
     assert master.derive_child(0).extended_key.parent_fingerprint == pk_par[-20:-16]
 
@@ -160,3 +178,32 @@ def test_derive_child_rejects_depth_255():
     ):
         with pytest.raises(ValueError, match="depth 255"):
             derive(0)
+
+
+@pytest.mark.parametrize("hrp, public_hrp", [("xsk", "xpk"), ("txsk", "txpk")])
+def test_seed_to_public_child(hrp, public_hrp):
+    master = Seed(bytes(16)).master_extended_key(UNHARDENED_PROFILE, hrp)
+    symmetric = master.derive_child(44)
+    private = symmetric.to_extended_private_key()
+    sk = symmetric.extended_key.key_data
+    cc = expected_cxof("chain-code", sk, 32)
+    assert private.extended_key == replace(symmetric.extended_key, chain_code=cc)
+    public = private.to_extended_public_key()
+    assert public.extended_key == replace(
+        private.extended_key, hrp=public_hrp, key_data=triple(sk)
+    )
+    child = private.derive_child(1)
+    assert child.to_extended_public_key() == public.derive_public_child(1)
+    assert child.extended_key.key_data == ckdpriv(UNHARDENED_PROFILE, sk, None, 1)[0]
+
+
+def test_private_key_encoding():
+    master = Seed(bytes(16)).master_extended_key(UNHARDENED_PROFILE)
+    private = master.to_extended_private_key()
+    for key in (private, private.derive_child(0)):
+        assert ExtendedPrivateKey.decode(key.encode(), UNHARDENED_PROFILE) == key
+
+
+def test_to_extended_private_key_requires_unhardened_support():
+    with pytest.raises(ValueError):
+        Seed(bytes(16)).master_extended_key(PROFILE).to_extended_private_key()

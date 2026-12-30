@@ -57,7 +57,6 @@ def test_serialization_layout():
     [
         replace(MASTER, alg_id=3),
         replace(PUBLIC, chain_code=bytes(32)),
-        replace(SECRET, depth=0),
         replace(SECRET, key_data=PUBLIC.key_data),
         replace(PUBLIC, key_data=SECRET.key_data),
     ],

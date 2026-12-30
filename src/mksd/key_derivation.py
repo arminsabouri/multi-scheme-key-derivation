@@ -26,12 +26,17 @@ def tweak(
     return out[:n_tweak], out[n_tweak:]
 
 
+def chain_code(profile: UnhardenedProfile, sk: bytes) -> bytes:
+    """`sk` must be derived by symmetric key derivation."""
+    return cxof(profile.alg_id, "chain-code", sk, 32)
+
+
 def ckdpriv(
     profile: UnhardenedProfile, sk_par: bytes, cc_par: bytes | None, i: int
 ) -> tuple[bytes, bytes]:
     """`cc_par` may be None only if `sk_par` was derived by symmetric key derivation."""
     if cc_par is None:
-        cc_par = cxof(profile.alg_id, "chain-code", sk_par, 32)
+        cc_par = chain_code(profile, sk_par)
     I, cc_i = tweak(profile, profile.public_key(sk_par), cc_par, i)
     return profile.tweak_secret(sk_par, I), cc_i
 

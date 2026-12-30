@@ -5,7 +5,12 @@ from dataclasses import dataclass, replace
 from typing import Self
 
 from mksd.bech32m import Encoding, bech32_decode, bech32_encode, convertbits
-from mksd.key_derivation import ckdpriv, ckdpub, symmetric_key_derivation
+from mksd.key_derivation import (
+    chain_code,
+    ckdpriv,
+    ckdpub,
+    symmetric_key_derivation,
+)
 from mksd.profile import Profile, UnhardenedProfile
 
 VERSION = 0
@@ -103,15 +108,16 @@ class ExtendedKey:
         if key.alg_id != alg_id:
             raise ValueError("The alg_id is unknown.")
         has_chain_code = any(key.chain_code)
+        unhardened_support = is_valid_public is not None
         if hrp in PUBLIC_HRPS:
-            if is_valid_public is None:
+            if not unhardened_support:
                 raise ValueError("The profile has no extended public key.")
             if not has_chain_code:
                 raise ValueError("An extended public key must have a chain code.")
             if not is_valid_public(key.key_data):
                 raise ValueError("The public key is invalid.")
         else:
-            if has_chain_code and (key.depth == 0 or is_valid_public is None):
+            if has_chain_code and not unhardened_support:
                 raise ValueError("The extended secret key must not have a chain code.")
             if not is_valid_secret(key.key_data):
                 raise ValueError("The secret key is invalid.")
@@ -182,7 +188,12 @@ class ExtendedPrivateKey:
         return type(self)(self.profile, child)
 
     def to_extended_public_key(self) -> ExtendedPublicKey:
-        raise NotImplementedError
+        key = replace(
+            self.extended_key,
+            hrp=self.extended_key.hrp.replace("sk", "pk"),
+            key_data=self.profile.public_key(self.extended_key.key_data),
+        )
+        return ExtendedPublicKey(self.profile, key)
 
     def encode(self) -> str:
         return self.extended_key.encode()
@@ -227,7 +238,12 @@ class ExtendedSymmetricKey:
 
     def to_extended_private_key(self) -> ExtendedPrivateKey:
         """Raise ValueError if the profile has no unhardened support."""
-        raise NotImplementedError
+        if not isinstance(self.profile, UnhardenedProfile):
+            raise ValueError("The profile has no unhardened support.")
+        cc = chain_code(self.profile, self.extended_key.key_data)
+        return ExtendedPrivateKey(
+            self.profile, replace(self.extended_key, chain_code=cc)
+        )
 
     def encode(self) -> str:
         return self.extended_key.encode()
