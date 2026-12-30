@@ -5,7 +5,6 @@ from mksd.profile import UnhardenedProfile
 from mksd.secp521r1_schnorr import (
     G,
     Point,
-    is_infinite,
     point_add,
     point_mul,
     scalar_to_bytes,
@@ -63,7 +62,10 @@ class Secp521r1Profile(UnhardenedProfile[int, Point]):
         if t == 0 or t >= n:
             raise ValueError("The tweak must be in the range 1..n-1.")
 
-        return scalar_to_bytes((scalar + t) % n)
+        d = (scalar + t) % n
+        if d == 0:
+            raise ValueError("The child secret key is zero.")
+        return scalar_to_bytes(d)
 
     def tweak_public(self, pk_par: bytes, I: bytes) -> bytes:
         point = self.deserialize_public_key(pk_par)
@@ -72,7 +74,7 @@ class Secp521r1Profile(UnhardenedProfile[int, Point]):
             raise ValueError("The tweak must be in the range 1..n-1.")
         tG = point_mul(G, t)
         Q = point_add(point, tG)
-        assert Q is not None
-        assert not is_infinite(Q)
+        if Q is None:
+            raise ValueError("The child public key is the point at infinity.")
 
         return point_to_bytes(Q)

@@ -1,5 +1,8 @@
+import pytest
+
 from mksd.extended_key import ExtendedPrivateKey, ExtendedPublicKey
 from mksd.secp521r1_profile import Secp521r1Profile
+from mksd.secp521r1_schnorr import n, scalar_to_bytes
 from mksd.seed import Seed
 from utils import expected_cxof
 
@@ -29,3 +32,12 @@ def test_seed_to_public_child():
         assert public.extended_key.parent_fingerprint == fingerprint
     assert ExtendedPrivateKey.decode(private.encode(), PROFILE) == private
     assert ExtendedPublicKey.decode(public.encode(), PROFILE) == public
+
+
+def test_tweak_rejects_zero_child():
+    sk_par = scalar_to_bytes(5)
+    I = (n - 5).to_bytes(66, "big")
+    with pytest.raises(ValueError):
+        PROFILE.tweak_secret(sk_par, I)
+    with pytest.raises(ValueError):
+        PROFILE.tweak_public(PROFILE.public_key(sk_par), I)
