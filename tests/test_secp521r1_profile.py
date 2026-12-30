@@ -12,13 +12,18 @@ def test_public_key_identifier():
     assert PROFILE.public_key_identifier(pk) == expected
 
 
-def test_seed_to_public_child():
+def extended_private_key():
     master = Seed(bytes(16)).master_extended_key(PROFILE)
-    private = master.derive_child(0).to_extended_private_key()
+    return master.derive_child(0).to_extended_private_key()
+
+
+def test_seed_to_public_child():
+    private = extended_private_key()
     public = private.to_extended_public_key()
     for i in (0, 2**64 - 1):
         pk_par = public.extended_key.key_data
-        private, public = private.derive_child(i), public.derive_public_child(i)
+        private = private.derive_child(i)
+        public = public.derive_public_child(i)
         assert private.to_extended_public_key() == public
         fingerprint = PROFILE.public_key_identifier(pk_par)[:4]
         assert public.extended_key.parent_fingerprint == fingerprint
