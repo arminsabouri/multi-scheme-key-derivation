@@ -1,6 +1,16 @@
 """Extended Key Serialization."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Self
+
+from mksd.bech32m import Encoding, bech32_decode, bech32_encode, convertbits
+
+VERSION = 0
+SECRET_HRPS = ("xsk", "txsk")
+PUBLIC_HRPS = ("xpk", "txpk")
+
+MAX_LENGTH = 1023
 
 
 @dataclass(frozen=True)
@@ -13,10 +23,78 @@ class ExtendedKey:
     chain_code: bytes
     key_data: bytes
 
+    def encode(self) -> str:
+        if self.hrp not in SECRET_HRPS + PUBLIC_HRPS:
+            raise ValueError("The HRP is unknown.")
+        if len(self.parent_fingerprint) != 4:
+            raise ValueError("The parent fingerprint must be a 4-byte array.")
+        if len(self.chain_code) != 32:
+            raise ValueError("The chain code must be a 32-byte array.")
+        payload = (
+            VERSION.to_bytes(1, "big")
+            + self.alg_id.to_bytes(4, "big")
+            + self.depth.to_bytes(1, "big")
+            + self.parent_fingerprint
+            + self.child_number.to_bytes(8, "big")
+            + self.chain_code
+            + self.key_data
+        )
+        s = bech32_encode(self.hrp, convertbits(payload, 8, 5), Encoding.BECH32M)
+        if len(s) > MAX_LENGTH:
+            raise ValueError("The extended key exceeds 1023 characters.")
+        return s
 
-def encode(key: ExtendedKey) -> str:
-    raise NotImplementedError
+    @classmethod
+    def decode(
+        cls,
+        s: str,
+        alg_id: int,
+        is_valid_secret: Callable[[bytes], bool],
+        is_valid_public: Callable[[bytes], bool] | None = None,
+    ) -> Self:
+        """Raise ValueError if a decoding rule rejects the key.
 
-
-def decode(s: str) -> ExtendedKey:
-    raise NotImplementedError
+        `is_valid_secret` and `is_valid_public` must check the length and the
+        validity of the key data. `is_valid_public` is None if the profile has no
+        unhardened support.
+        """
+        if len(s) > MAX_LENGTH:
+            raise ValueError("The extended key exceeds 1023 characters.")
+        hrp, data, spec = bech32_decode(s)
+        if spec != Encoding.BECH32M:
+            raise ValueError("The extended key is not a Bech32m string.")
+        payload = convertbits(data, 5, 8, False)
+        if payload is None:
+            raise ValueError("The padding is invalid.")
+        payload = bytes(payload)
+        if hrp not in SECRET_HRPS + PUBLIC_HRPS:
+            raise ValueError("The HRP is unknown.")
+        if len(payload) < 50:
+            raise ValueError("The extended key is too short.")
+        if payload[0] != VERSION:
+            raise ValueError("The version is unknown.")
+        key = cls(
+            hrp=hrp,
+            alg_id=int.from_bytes(payload[1:5], "big"),
+            depth=payload[5],
+            parent_fingerprint=payload[6:10],
+            child_number=int.from_bytes(payload[10:18], "big"),
+            chain_code=payload[18:50],
+            key_data=payload[50:],
+        )
+        if key.alg_id != alg_id:
+            raise ValueError("The alg_id is unknown.")
+        has_chain_code = any(key.chain_code)
+        if hrp in PUBLIC_HRPS:
+            if is_valid_public is None:
+                raise ValueError("The profile has no extended public key.")
+            if not has_chain_code:
+                raise ValueError("An extended public key must have a chain code.")
+            if not is_valid_public(key.key_data):
+                raise ValueError("The public key is invalid.")
+        else:
+            if has_chain_code and (key.depth == 0 or is_valid_public is None):
+                raise ValueError("The extended secret key must not have a chain code.")
+            if not is_valid_secret(key.key_data):
+                raise ValueError("The secret key is invalid.")
+        return key
