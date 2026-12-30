@@ -110,7 +110,7 @@ class ExtendedKey:
         has_chain_code = any(key.chain_code)
         unhardened_support = is_valid_public is not None
         if hrp in PUBLIC_HRPS:
-            if not unhardened_support:
+            if is_valid_public is None:
                 raise ValueError("The profile has no extended public key.")
             if not has_chain_code:
                 raise ValueError("An extended public key must have a chain code.")

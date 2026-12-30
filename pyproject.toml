@@ -15,3 +15,7 @@ build-backend = "uv_build"
 [tool.ruff.lint]
 # The spec names the pseudo random bytes I
 ignore = ["E741"]
+
+[tool.mypy]
+files = "src"
+python_version = "3.12"

@@ -27,6 +27,7 @@
               pkgs.just
               pkgs.treefmt
               pkgs.ruff
+              pkgs.mypy
               pkgs.nixfmt
             ];
 

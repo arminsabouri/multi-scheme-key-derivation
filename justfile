@@ -6,6 +6,7 @@ fmt:
 
 lint:
     ruff check
+    mypy
 
 test:
     uv run pytest

@@ -1,10 +1,9 @@
 """Algorithm Profiles."""
 
 from abc import ABC, abstractmethod
-from typing import Any
 
 
-class Profile(ABC):
+class Profile[SK, PK](ABC):
     """Key derivation for one parameter set of one signature algorithm.
 
     Every profile must override at least one of `secret_key_identifier` and
@@ -23,17 +22,17 @@ class Profile(ABC):
     def public_key(self, sk: bytes) -> bytes: ...
 
     @abstractmethod
-    def serialize_secret_key(self, sk: Any) -> bytes: ...
+    def serialize_secret_key(self, sk: SK) -> bytes: ...
 
     @abstractmethod
-    def deserialize_secret_key(self, b: bytes) -> Any:
+    def deserialize_secret_key(self, b: bytes) -> SK:
         """Raise ValueError if `b` is not the encoding of a secret key."""
 
     @abstractmethod
-    def serialize_public_key(self, pk: Any) -> bytes: ...
+    def serialize_public_key(self, pk: PK) -> bytes: ...
 
     @abstractmethod
-    def deserialize_public_key(self, b: bytes) -> Any:
+    def deserialize_public_key(self, b: bytes) -> PK:
         """Raise ValueError if `b` is not the encoding of a public key."""
 
     def secret_key_identifier(self, sk: bytes) -> bytes:
@@ -43,7 +42,7 @@ class Profile(ABC):
         raise NotImplementedError
 
 
-class UnhardenedProfile(Profile):
+class UnhardenedProfile[SK, PK](Profile[SK, PK]):
     """A profile with unhardened support."""
 
     n_tweak: int
