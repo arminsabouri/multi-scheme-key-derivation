@@ -103,7 +103,7 @@ def test_master_extended_key_rejects_public_hrp():
 def test_symmetric_key_derivation_matches_definition(i):
     sk_par = b"\x02" * 32
     data = sk_par + i.to_bytes(8, "big")
-    sk_i = b"key" + expected_cxof("ckdpriv-hardened", data, 40)
+    sk_i = b"key" + expected_cxof("ckd-sym", data, 40)
     assert symmetric_key_derivation(PROFILE, sk_par, i) == sk_i
 
 
