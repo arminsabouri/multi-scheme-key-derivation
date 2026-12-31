@@ -10,3 +10,7 @@ lint:
 
 test:
     uv run pytest
+
+coverage:
+    coverage run -m pytest
+    coverage report
